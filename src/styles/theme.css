@@ -1,0 +1,77 @@
+:root {
+  --bg-deep: #05070c;
+  --ocean-1: #123152;
+  --ocean-2: #050b16;
+  --land: rgba(110, 242, 164, 0.06);
+  --land-line: rgba(126, 226, 178, 0.45);
+  --graticule: rgba(150, 205, 255, 0.09);
+  --pin: #6ef2a4;
+  --pin-glow: rgba(110, 242, 164, 0.28);
+  /* 正在观看的那一颗：整片绿点里只有它是红的 */
+  --live-red: #ff4553;
+  --live-glow: rgba(255, 69, 83, 0.3);
+  --text-hi: #f1f6fb;
+  --text-mid: rgba(233, 241, 250, 0.64);
+  --text-low: rgba(233, 241, 250, 0.34);
+  --panel: rgba(11, 17, 26, 0.66);
+  --panel-strong: rgba(8, 13, 20, 0.9);
+  --line: rgba(255, 255, 255, 0.09);
+  --accent: #6ef2a4;
+  --accent-2: #4cc2ff;
+  --radius-lg: 22px;
+  --radius-md: 14px;
+  --radius-sm: 9px;
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --shadow: 0 26px 70px -24px rgba(0, 0, 0, 0.9);
+  --font: "Inter", "PingFang SC", "HarmonyOS Sans SC", "Microsoft YaHei",
+    system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#app {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  background: radial-gradient(circle at 50% 42%, #0a1524 0%, var(--bg-deep) 62%);
+  color: var(--text-hi);
+  font-family: var(--font);
+  overflow: hidden;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+button {
+  border: 0;
+  background: none;
+  color: inherit;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+input {
+  font-family: inherit;
+}
+
+.glass {
+  background: var(--panel);
+  backdrop-filter: saturate(150%) blur(22px);
+  -webkit-backdrop-filter: saturate(150%) blur(22px);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow);
+}
+
+::-webkit-scrollbar {
+  width: 6px;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.14);
+  border-radius: 3px;
+}

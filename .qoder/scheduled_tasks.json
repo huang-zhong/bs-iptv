@@ -1,0 +1,14 @@
+{
+  "tasks": [
+    {
+      "id": "17dff8c6",
+      "cron": "40 6 27 11 *",
+      "prompt": "分析 11/27 凌晨 03:20 那轮自动同步的 proven/smooth 走势并出报告（中文，简明）。\n0) 先确认这轮真的由定时触发跑起来了：`grep -a \"由服务进程定时触发\" .tmp-research/sync-cron.log | tail -2` 应有 11/27 03:2x 的 banner；`node tools/sync-trend.mjs --n 8` 的最新记录时间应落在 03:20 之后，且 顺播/缓冲 两列非空。若没有——说明调度进程（PID 42860，11/26 18:19 启动的 `node tools/auto-sync.mjs`）被关或机器重启过，直接说明并给出重新拉起的命令（cmd //c start \"\" wscript.exe tools/run-sync-hidden.vbs \"cmd /c node tools\\\\auto-sync.mjs >> .tmp-research\\\\sync-cron.log 2>&1\"），不要伪造结论。\n1) 读 `.tmp-research/sync-log.jsonl` 最后一条：台数/实测能播/顺播/缓冲撑住/分钟，以及「实测补测」步骤的 secs、是否出现「剩 N 条留给下一轮」（欠账）、退出码。\n2) 对照基线：11/26 手动重建 6441 台 / proven 2569 / smooth 695 / lines 10444；11/26 17:22 自动轮 6622 台 / proven 2567。判断本轮改动（GRACE_H=48 一次失败缓冲、LIMIT 3000、CONC 12、YIELD_MIN=25 自动剔 0 命中合集）有没有让 proven、smooth 回升。\n3) 算 flaky 占 proven 的比例——比例过高说明 proven 是缓冲撑的、不是真复测通；再算顺播率 smooth/proven。\n4) `node .tmp-drive/src-audit.mjs` 复核各合集命中率变化、有无新合集被判 0 命中、iptv-org 命中是否稳在 50% 附近。\n5) 给下一步建议（继续提 limit/CONC、扩 gslb-ws 与 guovin-gd-ipv4 这类高命中源、v6 出口、UI 给 rt=false 加徽标）。\n只读不改代码。",
+      "createdAt": 1795689179530,
+      "createdBy": "agent_tool",
+      "createdBySessionId": "f0520ecc-211a-471f-ac08-ce871ad57ea2",
+      "createdByPid": 35516,
+      "createdByProcStart": 1795484391695
+    }
+  ]
+}

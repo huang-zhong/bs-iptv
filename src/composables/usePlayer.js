@@ -51,11 +51,29 @@ export function usePlayer() {
   const NET_RETRY = 2
   let netRetries = 0
   let netRetryLine = -1
+  // hls.js 的分片超时是 20s×2 次重试，慢线能静默转一分钟；用户只会以为卡死。
+  // 挂载后迟迟不出画面就先自己换线，报错比干等强
+  const START_MS = 18000
+  let startTimer = 0
 
   const lineCount = computed(() => (station.value ? station.value.streams.length : 0))
   const playing = computed(() => status.value === 'playing')
 
+  function clearStartTimer() {
+    if (startTimer) { clearTimeout(startTimer); startTimer = 0 }
+  }
+
+  function watchStart(my) {
+    clearStartTimer()
+    startTimer = setTimeout(() => {
+      startTimer = 0
+      if (my !== token || status.value === 'playing' || status.value === 'error') return
+      advance('响应太慢')
+    }, START_MS)
+  }
+
   function destroyEngine() {
+    clearStartTimer()
     if (hls) { hls.destroy(); hls = null }
     levels.value = []
     level.value = -1
@@ -117,7 +135,8 @@ export function usePlayer() {
     const my = token
     mountAt = Date.now()
     status.value = 'loading'
-    message.value = note
+    // 探针量过这条线跑不满码率：先说实话，别让用户以为在正常加载
+    message.value = note || (s && s.rt === false ? '这条线路实测带宽不足，可能一直缓冲' : '')
     reason = ''
     fatal.value = ''
     if (!url) return fail('线路地址不可用')
@@ -128,7 +147,7 @@ export function usePlayer() {
     if (isM3u8(url)) {
       engineMode = 'hls'
       if (hlsLoadFailed) {
-        if (v.canPlayType(HLS_MIME)) { engineMode = 'direct'; directUrl = url; v.src = url; attemptPlay(my); return }
+        if (v.canPlayType(HLS_MIME)) { engineMode = 'direct'; directUrl = url; v.src = url; attemptPlay(my); watchStart(my); return }
         return fail('hls.js 未能加载，且浏览器不能原生播放 HLS')
       }
       let Hls = HlsCtor
@@ -139,7 +158,7 @@ export function usePlayer() {
           HlsCtor = Hls
         } catch (e) {
           hlsLoadFailed = true
-          if (v.canPlayType(HLS_MIME)) { engineMode = 'direct'; directUrl = url; v.src = url; attemptPlay(my); return }
+          if (v.canPlayType(HLS_MIME)) { engineMode = 'direct'; directUrl = url; v.src = url; attemptPlay(my); watchStart(my); return }
           return fail('hls.js 未能加载，且浏览器不能原生播放 HLS')
         }
       }
@@ -147,7 +166,7 @@ export function usePlayer() {
       // Chromium 会把 mpegurl 报成 canPlayType="maybe" 却根本放不出来，
       // 所以只要 MSE 可用就一律走 hls.js，原生 HLS 只留给没有 MSE 的浏览器
       if (!Hls.isSupported()) {
-        if (v.canPlayType(HLS_MIME)) { engineMode = 'direct'; directUrl = url; v.src = url; attemptPlay(my); return }
+        if (v.canPlayType(HLS_MIME)) { engineMode = 'direct'; directUrl = url; v.src = url; attemptPlay(my); watchStart(my); return }
         return fail('浏览器既不支持 MSE，也无法原生播放 HLS')
       }
 
@@ -178,6 +197,7 @@ export function usePlayer() {
           name: l.name || ''
         }))
         attemptPlay(my)
+        watchStart(my)
       })
       hls.on(Hls.Events.LEVEL_SWITCHED, (e, data) => { if (my === token) level.value = data.level })
       hls.on(Hls.Events.ERROR, (e, data) => { if (my === token) onHlsError(data, my) })
@@ -193,6 +213,7 @@ export function usePlayer() {
     engineMode = 'direct'
     directUrl = url
     v.src = url
+    watchStart(my)
     v.addEventListener('loadedmetadata', () => { if (my === token) attemptPlay(my) }, { once: true })
   }
 
@@ -301,6 +322,7 @@ export function usePlayer() {
     videoEl.value = el
     if (!el) return
     el.addEventListener('playing', () => {
+      clearStartTimer()
       if (status.value === 'error') return
       status.value = 'playing'
       fatal.value = '' // 重连成功就别再挂着上一次的错误

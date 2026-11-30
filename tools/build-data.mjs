@@ -592,6 +592,13 @@ function lineScore(s) {
   return { dead: false, rank: 2, height: m.height || 0, bitrate: m.bitrate || 0, ttfb: m.ttfb || 9999, rt: !!m.rt, head, label: m.label || '' }
 }
 
+// 只有真正带私网/组播/链路本地地址的线路才配叫「仅运营商内网」。
+// 公网域名连不上就是源站没了或被地区限制，不能让用户以为换条宽带就能看。
+const PRIVATE_HOST = /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.|127\.|169\.254\.|22[4-9]\.|2[3-5]\d\.|(f[cd]|fe[89ab]|ff)[0-9a-f]*:|::1)/i
+const isPrivateUrl = u => {
+  try { return PRIVATE_HOST.test(new URL(u).hostname.replace(/^\[|\]$/g, '')) } catch { return false }
+}
+
 // 空心圈得说清为什么点不开，界面才好分工夫：域名撤了的台换网络也救不回来，
 // 只在运营商内网通的那种换个宽带就能看。归类只看我们自己的实测 note——
 // 上游的 quality/labels 是从标题里抠的，不能当证据。
@@ -663,6 +670,8 @@ function pickLines(list) {
     proven,
     // 撑得起 proven 的线路本轮没验通、但还在一次失败缓冲期内——标记留着，界面要说「本轮未复核」
     flaky: proven && top.some(x => x.v.flaky),
+    // 展示给用户的线路里有没有真正的私网地址；没有就别把「连不上」说成「只在运营商内网能看」
+    intranet: top.some(x => isPrivateUrl(x.s.url)),
     dead: proven ? '' : (ranked[0] || 'unk'),
     streams: top.map(x => ({
       url: x.s.url,
@@ -723,10 +732,10 @@ const EXTRA_PROBE = Number(process.env.EXTRA_PROBE || 2000)
 chosen.push(...deferred.slice(0, EXTRA_PROBE))
 
 for (const ch of chosen) {
-  const { streams: picks, proven, dead: why, flaky } = pickLines(streamByChannel[ch.id])
-  // 同样「连不上」，国内台绝大多数是运营商内网网关（换条宽带就能看），海外台是跨境链路
-  // 到不了那台源站。措辞得分开，不然用户会以为自己的网络哪里都有问题
-  const dead = !why ? '' : why === 'net' ? (ch.country === 'CN' ? 'intranet' : 'remote') : why
+  const { streams: picks, proven, dead: why, flaky, intranet } = pickLines(streamByChannel[ch.id])
+  // 同样「连不上」，海外台是跨境链路到不了源站；国内台得再分一层：
+  // 只有展示线路里真有私网/组播地址才叫「仅运营商内网」，公网镜像失效就老实说连不上
+  const dead = !why ? '' : why === 'net' ? (ch.country === 'CN' ? (intranet ? 'intranet' : 'net') : 'remote') : why
   if (!picks.length) continue // 实测全挂的频道就别占位了
   stations.push({
     id: ch.id,
@@ -931,7 +940,7 @@ const stats = {
   // 在册但还没实测过的线路数：每晚探针就是按这个欠账在还，涨得太快说明源加多了
   probeBacklog: kept.reduce((a, s) => a + s.streams.reduce((b, x) => b + (measured?.[x.url] ? 0 : 1), 0), 0),
   // 空心圈按真实死因分开统计，界面措辞见 src/lib/constants.js 的 DEAD_LABEL
-  dead: Object.fromEntries(['intranet', 'remote', 'sig', 'dns', 'unk'].map(k => [k, kept.filter(s => s.dead === k).length])),
+  dead: Object.fromEntries(['intranet', 'net', 'remote', 'sig', 'dns', 'unk'].map(k => [k, kept.filter(s => s.dead === k).length])),
   tiers: [1, 2, 3].map(t => kept.filter(s => s.tier === t).length),
   countriesShown: new Set(kept.filter(s => s.country !== 'CN').map(s => s.country)).size
 }

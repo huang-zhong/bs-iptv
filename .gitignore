@@ -2,6 +2,10 @@
 node_modules
 /dist
 
+# 调研原始下载物与界面验证截图，均由 tools/ 脚本再生
+.tmp-research/
+.tmp-drive/
+
 
 # local env files
 .env.local
